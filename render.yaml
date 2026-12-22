@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: the6ix
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: DATA_DIR
+        value: /opt/render/project/src/storage
+      - key: TRUST_PROXY
+        value: "1"
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+    disk:
+      name: the6ix-data
+      mountPath: /opt/render/project/src/storage
+      sizeGB: 1

@@ -1,0 +1,12 @@
+{
+  "name": "the6ix",
+  "version": "1.0.0",
+  "private": true,
+  "description": "THE 6IX store: website + backend (server, database, API, auth, stock/orders logic, file storage). No dependencies.",
+  "scripts": {
+    "start": "node --no-warnings server.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
