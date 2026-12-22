@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
+<title>THE 6IX · Admin</title>
+<style>
+:root{--bg:#0b0b0b;--c:#151513;--l:#2a2a27;--f:#f4f4f2;--m:#8a8a86;--g:#25D366;--r:#ff5a5a;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--f);font:15px/1.45 -apple-system,Helvetica,Arial,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--l);position:sticky;top:0;background:var(--bg);z-index:3}
+h1{font-size:16px;letter-spacing:.2em;margin:0;text-transform:uppercase}main{max-width:900px;margin:0 auto;padding:16px}
+button,input,select,textarea{font:inherit;color:var(--f);background:var(--c);border:1px solid var(--l);padding:10px 12px;border-radius:0}
+button{cursor:pointer;background:none;border-color:#555;text-transform:uppercase;letter-spacing:.14em;font-size:12px}button.p{background:var(--f);color:#000;border-color:var(--f)}
+.tabs{display:flex;gap:8px;margin-bottom:16px}.tabs button.on{background:var(--f);color:#000}
+.card{background:var(--c);border:1px solid var(--l);padding:14px;margin-bottom:12px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.m{color:var(--m);font-size:13px}.st{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:16px}.st div{background:var(--c);border:1px solid var(--l);padding:12px}.st b{display:block;font-size:22px}
+input.s{width:64px;text-align:center}input.w{width:100%}label{font-size:12px;color:var(--m);display:block}.im{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.im img{width:64px;height:84px;object-fit:cover;border:1px solid var(--l)}
+.err{color:var(--r);min-height:20px}.ok{color:var(--g)}a{color:var(--g)}.lw{color:#ffb020}
+</style></head><body>
+<div id="app"></div>
+<script>
+const $=s=>document.querySelector(s),app=$("#app");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ls={g:k=>{try{return localStorage.getItem(k)}catch(e){return null}},s:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},d:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+async function api(u,o={}){const h={},t=ls.g("adm");if(t)h.Authorization="Bearer "+t;let body=o.raw;if(!body&&o.body){h["Content-Type"]="application/json";body=JSON.stringify(o.body)}if(o.type)h["Content-Type"]=o.type;
+const r=await fetch(u,{method:o.method||"GET",headers:h,body});let j=null;try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j&&j.error||"Error");return j}
+let tab="orders",cur;
+function login(msg){app.innerHTML='<main style="max-width:380px;margin-top:12vh"><h1>THE 6IX · Admin</h1><p class="m">Sign in to manage orders, products and stock.</p><form id="f"><label>Email</label><input class="w" name="email" type="email" required autocomplete="username"><label style="margin-top:10px">Password</label><input class="w" name="password" type="password" required autocomplete="current-password"><p class="err" id="e">'+esc(msg||"")+'</p><button class="p w" style="width:100%">Log in</button></form></main>';
+$("#f").onsubmit=async e=>{e.preventDefault();try{const r=await api("/api/auth/login",{method:"POST",body:Object.fromEntries(new FormData(e.target))});if(r.user.role!=="admin")throw new Error("This account is not an admin");ls.s("adm",r.token);boot()}catch(x){$("#e").textContent=x.message}}}
+async function boot(){try{cur=(await api("/api/auth/me")).user;if(cur.role!=="admin")throw 0}catch(e){ls.d("adm");return login()}shell();show()}
+function shell(){app.innerHTML='<header><h1>THE 6IX</h1><div><a href="/" style="margin-right:14px">Store</a><button id="lo">Log out</button></div></header><main><div class="tabs"><button data-t="orders">Orders</button><button data-t="products">Products</button></div><div id="v"></div></main>';
+$("#lo").onclick=()=>{ls.d("adm");login()};document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;show()})}
+async function show(){document.querySelectorAll("[data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));$("#v").textContent="Loading…";try{tab==="orders"?await orders():await products()}catch(e){if(/log in|Not allowed/i.test(e.message))return login(e.message);$("#v").innerHTML='<p class="err">'+esc(e.message)+'</p>'}}
+async function orders(){const [s,o]=await Promise.all([api("/api/admin/stats"),api("/api/admin/orders")]);const n=k=>(s.byStatus.find(x=>x.status===k)||{n:0}).n;
+let h='<div class="st"><div><span class="m">Revenue</span><b>'+s.revenue.toLocaleString()+'</b></div><div><span class="m">Pending</span><b>'+n("pending")+'</b></div><div><span class="m">Shipped</span><b>'+n("shipped")+'</b></div><div><span class="m">Delivered</span><b>'+n("delivered")+'</b></div></div>';
+if(s.lowStock.length)h+='<div class="card lw"><b>Low stock</b><br>'+s.lowStock.map(l=>esc(l.name)+' ('+esc(l.size)+'): '+l.qty+' left').join(' · ')+'</div>';
+h+=o.length?o.map(x=>'<div class="card"><div class="row" style="justify-content:space-between"><b>'+esc(x.code)+'</b><span class="m">'+esc(x.created_at)+'</span></div><p style="margin:6px 0">'+esc(x.name)+' · <a href="tel:'+esc(x.phone)+'">'+esc(x.phone)+'</a><br><span class="m">'+esc(x.address)+(x.note?' · '+esc(x.note):'')+'</span></p><p style="margin:6px 0">'+x.items.map(i=>i.qty+' × '+esc(i.name)+' ('+esc(i.size)+')').join('<br>')+'</p><div class="row" style="justify-content:space-between"><b>Total '+x.total.toLocaleString()+'</b><span class="row"><select data-o="'+x.id+'" '+(x.status==="cancelled"?"disabled":"")+'>'+["pending","confirmed","shipped","delivered","cancelled"].map(v=>'<option '+(v===x.status?"selected":"")+'>'+v+'</option>').join("")+'</select><a href="https://wa.me/'+String(x.phone).replace(/\D/g,"")+'?text='+encodeURIComponent("Hello "+x.name+", this is THE 6IX about your order "+x.code+".")+'" target="_blank" rel="noopener">WhatsApp</a></span></div></div>').join(""):'<p class="m">No orders yet.</p>';
+$("#v").innerHTML=h;$("#v").querySelectorAll("[data-o]").forEach(sel=>sel.onchange=async()=>{if(sel.value==="cancelled"&&!confirm("Cancel this order? Stock will be returned and this cannot be undone."))return show();try{await api("/api/admin/orders/"+sel.dataset.o,{method:"PATCH",body:{status:sel.value}});show()}catch(e){alert(e.message);show()}})}
+async function products(){const L=await api("/api/admin/products");
+let h='<div class="card"><b>Add a product</b><form id="np" class="row" style="margin-top:8px"><input name="name" placeholder="Name" required maxlength="80"><input name="price" type="number" min="0" step="1" placeholder="Price" required class="s" style="width:90px"><input name="sizes" placeholder="Sizes e.g. S,M,L,XL" value="S,M,L,XL"><input name="qty" type="number" min="0" value="10" class="s" title="Starting stock per size"><button class="p">Add</button></form></div>';
+h+=L.map(p=>'<div class="card" data-p="'+p.id+'"><div class="row" style="justify-content:space-between"><b>'+esc(p.name)+(p.active?'':' <span class="m">(archived)</span>')+'</b><label class="row" style="margin:0"><input type="checkbox" class="act" '+(p.active?"checked":"")+'> Visible</label></div>'+
+'<div class="im">'+p.images.map(u=>'<img src="'+esc(u)+'" alt="">').join("")+'</div><div class="row"><label>Price<br><input class="pr s" style="width:90px" type="number" min="0" step="1" value="'+p.price+'"></label>'+p.sizes.map(s=>'<label>'+esc(s.size)+'<br><input class="s sq" data-s="'+esc(s.size)+'" type="number" min="0" value="'+s.qty+'"></label>').join("")+'</div>'+
+'<label style="margin-top:8px">Description<br><textarea class="ds w" rows="2" maxlength="600">'+esc(p.description)+'</textarea></label><div class="row" style="margin-top:8px"><button class="p sv">Save</button><label class="m" style="margin:0">Add photo <input type="file" class="up" accept="image/jpeg,image/png,image/webp,image/gif"></label><span class="m msg"></span></div></div>').join("");
+$("#v").innerHTML=h;
+$("#np").onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target)),stock={};d.sizes.split(",").map(s=>s.trim().toUpperCase()).filter(Boolean).forEach(s=>stock[s]=+d.qty||0);try{await api("/api/admin/products",{method:"POST",body:{name:d.name,price:+d.price,stock}});show()}catch(x){alert(x.message)}};
+$("#v").querySelectorAll("[data-p]").forEach(c=>{const id=c.dataset.p,msg=c.querySelector(".msg"),p=L.find(x=>x.id==id);
+c.querySelector(".sv").onclick=async()=>{const stock={};c.querySelectorAll(".sq").forEach(i=>stock[i.dataset.s]=+i.value||0);try{await api("/api/admin/products/"+id,{method:"PUT",body:{price:+c.querySelector(".pr").value,description:c.querySelector(".ds").value,active:c.querySelector(".act").checked,stock,images:p.images}});msg.className="m msg ok";msg.textContent="Saved ✓"}catch(x){msg.className="m msg err";msg.textContent=x.message}};
+c.querySelector(".up").onchange=async e=>{const f=e.target.files[0];if(!f)return;msg.textContent="Uploading…";try{const r=await api("/api/admin/upload",{method:"POST",raw:f,type:f.type});await api("/api/admin/products/"+id,{method:"PUT",body:{images:[...p.images,r.url]}});show()}catch(x){msg.className="m msg err";msg.textContent=x.message}}})}
+boot();
+</script></body></html>
